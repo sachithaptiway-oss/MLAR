@@ -166,7 +166,6 @@ class MainActivity : AppCompatActivity() {
 
                         val area = realWidth * realHeight
                         val type= classifyBodySize(area)
-                        torso_areaView.text = "estimated area = $area m² and bodytype is $type"
 
 
                         Log.d("AREA", "Estimated Torso Area = $area m²")
@@ -250,8 +249,6 @@ class MainActivity : AppCompatActivity() {
     }
     fun classifyBodySize(area: Float): String {
         return when {
-            area < 0.40f -> "Small"
-            area < 0.60f -> "Medium"
             else -> "Large"
         }
     }

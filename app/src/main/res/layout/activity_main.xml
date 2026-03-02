@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
@@ -8,42 +7,22 @@
     tools:context=".MainActivity">
 
     <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
 
         <androidx.camera.view.PreviewView
             android:id="@+id/previewView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"/>
+            android:layout_height="match_parent" />
         <com.example.mlar.PoseOverlayView
             android:id="@+id/poseOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-
     </FrameLayout>
 
-    <TextView
-        android:layout_margin="@dimen/_8sdp"
-        android:textSize="@dimen/_12ssp"
-        android:id="@+id/torso_area"
-        app:layout_constraintTop_toTopOf="parent"
+        <TextView
+            android:id="@+id/torso_area"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent"
-        android:textColor="@color/white"
-        android:text="Area"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"/>
-    <TextView
-        android:layout_margin="@dimen/_8sdp"
-        android:textSize="@dimen/_12ssp"
-        android:textColor="@color/white"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent"
-        android:text="Keep the distance between camera and person at 2 meter distance apart to accurately calculate body size"/>
+        <TextView
+            android:layout_height="wrap_content"
 
 </androidx.constraintlayout.widget.ConstraintLayout>
