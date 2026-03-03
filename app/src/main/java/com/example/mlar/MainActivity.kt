@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
 
 
 
-
+        // Request camera permission
         if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.CAMERA
@@ -325,9 +325,7 @@ class MainActivity : AppCompatActivity() {
                 CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS
             )
 
-        val sensorSize =
-            characteristics.get(
-                CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE
+        val sensorSize = characteristics.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE
             )
 
         if (focalLengths == null || sensorSize == null) {
