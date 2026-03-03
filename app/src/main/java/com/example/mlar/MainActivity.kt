@@ -230,7 +230,7 @@ class MainActivity : AppCompatActivity() {
                         job =lifecycleScope.launch (Dispatchers.Default) {
 
                             try {
-
+                                // works on the principle of pin hole camer model
 
 
                                 // val rightHip = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
