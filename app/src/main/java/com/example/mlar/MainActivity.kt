@@ -8,21 +8,34 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Bundle
 import android.util.Log
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
-import androidx.camera.core.*
+import androidx.appcompat.widget.AppCompatSpinner
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -31,8 +44,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var poseDetector: PoseDetector
     private lateinit var cameraExecutor: ExecutorService
+    private var job: Job? = null
+
+
+    var   cameraProvider: ProcessCameraProvider?=null
     var poseOverlay: PoseOverlayView?=null
     lateinit var torso_areaView: TextView
+    lateinit var   cameraSelector: CameraSelector
+    private lateinit var imageAnalyzer: ImageAnalysis
 
     private val requestPermissionLauncher =
         registerForActivityResult(
@@ -52,7 +71,7 @@ class MainActivity : AppCompatActivity() {
 
         torso_areaView=findViewById(R.id.torso_area)
 
-       poseOverlay= PoseOverlayView(this,null)
+        poseOverlay= PoseOverlayView(this,null)
         poseOverlay = findViewById(R.id.poseOverlay)
 
 
@@ -65,6 +84,39 @@ class MainActivity : AppCompatActivity() {
             .build()
 
         poseDetector = PoseDetection.getClient(options)
+        val spinnerview=findViewById<AppCompatSpinner>(R.id.spinner)
+    //Spinner code
+        val cameras= arrayOf("Back camera", "Front camera")
+        val adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item,cameras)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerview.adapter=adapter
+        spinnerview.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+
+
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    cameraSelector = if (position == 0) {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    }
+
+                    startCamera()
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>) {
+                    cameraSelector= CameraSelector.DEFAULT_BACK_CAMERA
+                }
+            }
+
+
+
+
 
 
         if (ContextCompat.checkSelfPermission(
@@ -72,10 +124,28 @@ class MainActivity : AppCompatActivity() {
                 Manifest.permission.CAMERA
             ) == PackageManager.PERMISSION_GRANTED
         ) {
+
             startCamera()
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
+        val capturebutton= findViewById<Button>(R.id.capture)
+        val retrybutton = findViewById<Button>(R.id.retry)
+        try {
+            capturebutton.setOnClickListener{
+                imageAnalyzer.clearAnalyzer()
+                cameraProvider?.unbindAll()
+            }
+            retrybutton.setOnClickListener{
+                recreate()            }
+
+
+        }
+        catch(e:Exception){
+            Log.d("exception",e.message.toString())
+        }
+
+
     }
 
     private fun startCamera() {
@@ -85,18 +155,19 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
 
         cameraProviderFuture.addListener({
 
             try {
-                val cameraProvider = cameraProviderFuture.get()
+                 cameraProvider = cameraProviderFuture.get()
 
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
 
-                val imageAnalyzer = ImageAnalysis.Builder()
+                 imageAnalyzer = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
 
@@ -104,11 +175,11 @@ class MainActivity : AppCompatActivity() {
                     processImage(imageProxy)
                 }
 
-                val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+             //   val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
-                cameraProvider.unbindAll()
+                cameraProvider?.unbindAll()
 
-                cameraProvider.bindToLifecycle(
+                cameraProvider?.bindToLifecycle(
                     this,
                     cameraSelector,
                     preview,
@@ -127,6 +198,7 @@ class MainActivity : AppCompatActivity() {
     private fun processImage(imageProxy: ImageProxy) {
 
 
+
         val mediaImage = imageProxy.image
         if (mediaImage == null) {
             imageProxy.close()
@@ -142,48 +214,68 @@ class MainActivity : AppCompatActivity() {
             poseDetector.process(image)
                 .addOnSuccessListener { pose ->
                     poseDetector.process(image)
+                    runOnUiThread {
+                        poseOverlay?.setPose(pose)
+                    }
 
                     try {
-                        val leftShoulder =
-                            pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)
+                        val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)
                         val rightShoulder = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER)
                         val leftHip = pose.getPoseLandmark(PoseLandmark.LEFT_HIP)
-                        val rightHip = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
-
-                        // calculatearea(leftShoulder,rightShoulder,leftHip,rightHip)
-                        val pixelShoulderWidth = distance(leftShoulder, rightShoulder)
-                        val pixelTorsoHeight = distance(leftShoulder, leftHip!!)
 
                         val focalLengthPx = getFocalLengthInPixels(imageProxy.width)
 
-                        val realShoulderWidth = 0.40f   // 40 cm average adult
+                        // Runs on background thread
+                        job?.cancel()
+                        job =lifecycleScope.launch (Dispatchers.Default) {
 
-                        val depth = (realShoulderWidth * focalLengthPx) / pixelShoulderWidth
-
-                        val realWidth = (pixelShoulderWidth / focalLengthPx) * depth
-                        val realHeight = (pixelTorsoHeight / focalLengthPx) * depth
-
-
-                        val area = realWidth * realHeight
-                        val type= classifyBodySize(area)
+                            try {
 
 
-                        Log.d("AREA", "Estimated Torso Area = $area m²")
 
+                                // val rightHip = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
+
+                                val pixelShoulderWidth = distance(leftShoulder, rightShoulder)
+                                val pixelTorsoHeight = distance(leftShoulder, leftHip!!)
+
+
+                                val realShoulderWidth = 0.40f   // 40 cm average adult
+
+                                val depth = (realShoulderWidth * focalLengthPx) / pixelShoulderWidth
+
+                                val realWidth = (pixelShoulderWidth / focalLengthPx) * depth
+                                val realHeight = (pixelTorsoHeight / focalLengthPx) * depth
+
+
+                                val area = realWidth * realHeight
+                                val type = classifyBodySize(area)
+
+                                runOnUiThread { torso_areaView.text = "Body Type: $type" }
+
+
+
+
+                                Log.d("AREA", "Estimated Torso Area = $area m²")
+
+                            } catch (e: Exception) {
+                                Log.d("exception", e.message.toString())
+                                // Log.d("exceptionstacktrace",e.stackTrace.toString())
+                                runOnUiThread { torso_areaView.text = "Body Type:" }
+
+
+                            }
+                        }
 
                     }
                     catch (e: Exception){
                         println(e.printStackTrace())
                         Log.d("exception",e.message.toString())
+                        torso_areaView.text = "Body Type:"
                     }
 
 
                 }
-                .addOnSuccessListener { pose ->
-                    runOnUiThread {
-                        poseOverlay?.setPose(pose)
-                    }
-                }
+
                 .addOnFailureListener {
                     Log.e("POSE", "Detection failed: ${it.message}")
                 }
@@ -196,6 +288,8 @@ class MainActivity : AppCompatActivity() {
             imageProxy.close()
         }
     }
+
+    // Using Euclid's formula to calculate the distance between two points in 2d
     private fun distance(p1: PoseLandmark?, p2: PoseLandmark?): Float {
         val dx = p1?.position?.x?.minus(p2?.position?.x?:0.toFloat())
         val dy = p1?.position?.y?.minus(p2?.position?.y?:0.toFloat())
@@ -215,9 +309,7 @@ class MainActivity : AppCompatActivity() {
         poseDetector.close()
     }
 
-    fun calculatearea(leftShoulder: PoseLandmark, rightShoulder: PoseLandmark, leftHip: PoseLandmark, rightHip: PoseLandmark){
-
-    }
+// Returns focus point of camera to convert actual distance into pixels
     private fun getFocalLengthInPixels(imageWidthPx: Int): Float {
 
         val cameraManager =
@@ -249,6 +341,8 @@ class MainActivity : AppCompatActivity() {
     }
     fun classifyBodySize(area: Float): String {
         return when {
+            area < 0.30f -> "Small"
+            area < 0.50f -> "Medium"
             else -> "Large"
         }
     }
