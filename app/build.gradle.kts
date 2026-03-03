@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.mlar"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.mlar"
@@ -54,6 +54,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation(libs.pose.detection)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.compose.material)
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation("androidx.activity:activity-compose:1.8.2")
