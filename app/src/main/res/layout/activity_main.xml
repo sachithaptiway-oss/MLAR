@@ -33,6 +33,7 @@
 
     </FrameLayout>
     <androidx.appcompat.widget.AppCompatSpinner
+
         android:layout_marginTop="@dimen/_20sdp"
         android:id="@+id/spinner"
         app:layout_constraintTop_toTopOf="parent"

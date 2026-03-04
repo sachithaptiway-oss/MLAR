@@ -87,8 +87,8 @@ class MainActivity : AppCompatActivity() {
         val spinnerview=findViewById<AppCompatSpinner>(R.id.spinner)
     //Spinner code
         val cameras= arrayOf("Back camera", "Front camera")
-        val adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item,cameras)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val adapter = ArrayAdapter(this@MainActivity, R.layout.spinner_selected_item,cameras)
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         spinnerview.adapter=adapter
         spinnerview.onItemSelectedListener =
             object : AdapterView.OnItemSelectedListener {
