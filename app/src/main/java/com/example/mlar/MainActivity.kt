@@ -3,10 +3,15 @@ package com.example.mlar
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Log
 import android.view.View
 import android.widget.AdapterView
@@ -15,6 +20,7 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -47,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     private var job: Job? = null
 
 
+
+
     var   cameraProvider: ProcessCameraProvider?=null
     var poseOverlay: PoseOverlayView?=null
     lateinit var torso_areaView: TextView
@@ -77,6 +85,17 @@ class MainActivity : AppCompatActivity() {
 
         previewView = findViewById(R.id.previewView)
         cameraExecutor = Executors.newSingleThreadExecutor()
+        val imageresultlauncher= registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val imageuri = result.data?.data?:""
+                val bitmap= getBitmap(imageuri as Uri)
+
+
+            }
+        }
+
+
+
 
         // ML Kit Pose detector setup
         val options = PoseDetectorOptions.Builder()
@@ -100,6 +119,7 @@ class MainActivity : AppCompatActivity() {
                     position: Int,
                     id: Long
                 ) {
+
                     cameraSelector = if (position == 0) {
                         CameraSelector.DEFAULT_BACK_CAMERA
                     } else {
@@ -343,5 +363,9 @@ class MainActivity : AppCompatActivity() {
             area < 0.50f -> "Medium"
             else -> "Large"
         }
+    }
+
+    fun getBitmap(uri: Uri): Bitmap{
+        return MediaStore.Images.Media.getBitmap(contentResolver,uri)
     }
 }
