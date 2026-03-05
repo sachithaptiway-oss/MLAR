@@ -33,7 +33,13 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.ar.core.ArCoreApk
+import com.google.ar.core.Config
+import com.google.ar.core.DepthPoint
+import com.google.ar.core.Session
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
@@ -53,7 +59,7 @@ class MainActivity : AppCompatActivity() {
     private var job: Job? = null
 
 
-
+    private var session: Session?=null
 
     var   cameraProvider: ProcessCameraProvider?=null
     var poseOverlay: PoseOverlayView?=null
@@ -81,6 +87,10 @@ class MainActivity : AppCompatActivity() {
 
         poseOverlay= PoseOverlayView(this,null)
         poseOverlay = findViewById(R.id.poseOverlay)
+
+        checkARavailability()
+
+
 
 
         previewView = findViewById(R.id.previewView)
@@ -193,6 +203,8 @@ class MainActivity : AppCompatActivity() {
 
                 imageAnalyzer.setAnalyzer(cameraExecutor) { imageProxy ->
                     processImage(imageProxy)
+
+
                 }
 
              //   val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
@@ -244,45 +256,51 @@ class MainActivity : AppCompatActivity() {
                         val leftHip = pose.getPoseLandmark(PoseLandmark.LEFT_HIP)
 
                         val focalLengthPx = getFocalLengthInPixels(imageProxy.width)
+                        val config = Config(session)
+                     //   config.de
 
                         // Runs on background thread
                         job?.cancel()
                         job =lifecycleScope.launch (Dispatchers.Default) {
 
-                            try {
-                                // works on the principle of pin hole camer model
+                            repeatOnLifecycle(Lifecycle.State.STARTED) {
+
+                                try {
+                                    // works on the principle of pin hole camer model
 
 
-                                // val rightHip = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
+                                    // val rightHip = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
 
-                                val pixelShoulderWidth = distance(leftShoulder, rightShoulder)
-                                val pixelTorsoHeight = distance(leftShoulder, leftHip!!)
-
-
-                                val realShoulderWidth = 0.40f   // 40 cm average adult
-
-                                val depth = (realShoulderWidth * focalLengthPx) / pixelShoulderWidth
-
-                                val realWidth = (pixelShoulderWidth / focalLengthPx) * depth
-                                val realHeight = (pixelTorsoHeight / focalLengthPx) * depth
+                                    val pixelShoulderWidth = distance(leftShoulder, rightShoulder)
+                                    val pixelTorsoHeight = distance(leftShoulder, leftHip!!)
 
 
-                                val area = realWidth * realHeight
-                                val type = classifyBodySize(area)
+                                    val realShoulderWidth = 0.40f   // 40 cm average adult
 
-                                runOnUiThread { torso_areaView.text = "Body Type: $type" }
+                                    val depth =
+                                        (realShoulderWidth * focalLengthPx) / pixelShoulderWidth
 
-
-
-
-                                Log.d("AREA", "Estimated Torso Area = $area m²")
-
-                            } catch (e: Exception) {
-                                Log.d("exception", e.message.toString())
-                                // Log.d("exceptionstacktrace",e.stackTrace.toString())
-                                runOnUiThread { torso_areaView.text = "Body Type:" }
+                                    val realWidth = (pixelShoulderWidth / focalLengthPx) * depth
+                                    val realHeight = (pixelTorsoHeight / focalLengthPx) * depth
 
 
+                                    val area = realWidth * realHeight
+                                    val type = classifyBodySize(area)
+
+                                    runOnUiThread { torso_areaView.text = "Body Type: $type" }
+
+
+
+
+                                    Log.d("AREA", "Estimated Torso Area = $area m²")
+
+                                } catch (e: Exception) {
+                                    Log.d("exception", e.message.toString())
+                                    // Log.d("exceptionstacktrace",e.stackTrace.toString())
+                                    runOnUiThread { torso_areaView.text = "Body Type:" }
+
+
+                                }
                             }
                         }
 
@@ -329,6 +347,25 @@ class MainActivity : AppCompatActivity() {
         poseDetector.close()
     }
 
+    override fun onResume() {
+        super.onResume()
+
+        if (session == null) {
+            session = Session(this)
+
+            val config = Config(session)
+            config.depthMode = Config.DepthMode.AUTOMATIC
+            session?.configure(config)
+        }
+
+        session?.resume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        session?.pause()
+    }
+
 // Returns focus point of camera to convert actual distance into pixels
     private fun getFocalLengthInPixels(imageWidthPx: Int): Float {
 
@@ -361,11 +398,34 @@ class MainActivity : AppCompatActivity() {
         return when {
             area < 0.30f -> "Small"
             area < 0.50f -> "Medium"
-            else -> "Large"
+            area<0.60f -> "Large"
+            else -> "Extra Large"
         }
     }
 
     fun getBitmap(uri: Uri): Bitmap{
         return MediaStore.Images.Media.getBitmap(contentResolver,uri)
     }
-}
+
+    fun checkARavailability(): Boolean{
+        return when(ArCoreApk.getInstance().checkAvailability(this)){
+            ArCoreApk.Availability.UNKNOWN_ERROR -> false
+            ArCoreApk.Availability.UNKNOWN_CHECKING -> false
+            ArCoreApk.Availability.UNKNOWN_TIMED_OUT -> false
+            ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE -> false
+            ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED -> when (ArCoreApk.getInstance().requestInstall(this, true)) {
+                ArCoreApk.InstallStatus.INSTALL_REQUESTED -> {
+                    Log.i("sas", "ARCore installation requested.")
+                    false
+                }
+                ArCoreApk.InstallStatus.INSTALLED -> true
+
+
+            }
+
+            ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD -> false
+            ArCoreApk.Availability.SUPPORTED_INSTALLED -> true
+        }
+
+        }
+    }
